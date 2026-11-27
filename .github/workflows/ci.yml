@@ -55,8 +55,8 @@ jobs:
           LAUNCH=$!
           sleep 10
           OK=0
-          timeout 20 ros2 topic echo --once --field data /strict/stats > strict.txt || OK=1
-          timeout 20 ros2 topic echo --once --field data /aging/stats > aging.txt || OK=1
+          timeout 20 ros2 topic echo --once --field data /strict/stats std_msgs/msg/String > strict.txt || OK=1
+          timeout 20 ros2 topic echo --once --field data /aging/stats std_msgs/msg/String > aging.txt || OK=1
           kill -TERM -- -$LAUNCH || true
           sleep 3
           kill -KILL -- -$LAUNCH 2>/dev/null || true
