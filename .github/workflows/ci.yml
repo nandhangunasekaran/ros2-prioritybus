@@ -8,6 +8,7 @@ jobs:
   core:
     name: Core library (plain Python)
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,6 +20,7 @@ jobs:
   ros2:
     name: ROS 2 Jazzy build, test, launch
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     container: ros:jazzy
     defaults:
       run:
@@ -48,13 +50,17 @@ jobs:
       - name: Launch smoke test
         run: |
           source install/setup.bash
-          ros2 launch prioritybus_ros compare.launch.py > launch.log 2>&1 &
+          # own process group, so we can stop launch AND all its nodes at once
+          setsid ros2 launch prioritybus_ros compare.launch.py > launch.log 2>&1 &
           LAUNCH=$!
           sleep 10
-          timeout 20 ros2 topic echo --once --field data /strict/stats > strict.txt
-          timeout 20 ros2 topic echo --once --field data /aging/stats > aging.txt
-          kill -INT $LAUNCH
-          wait $LAUNCH || true
+          OK=0
+          timeout 20 ros2 topic echo --once --field data /strict/stats > strict.txt || OK=1
+          timeout 20 ros2 topic echo --once --field data /aging/stats > aging.txt || OK=1
+          kill -TERM -- -$LAUNCH || true
+          sleep 3
+          kill -KILL -- -$LAUNCH 2>/dev/null || true
+          test $OK -eq 0
           grep -F 'Strict priority' strict.txt
           grep -F 'Priority + aging' aging.txt
 
