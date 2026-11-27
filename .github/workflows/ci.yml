@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    name: Core library (plain Python)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pytest
+      - run: pytest -q prioritybus_core/test/test_core.py prioritybus_core/test/test_broker.py
+
+  ros2:
+    name: ROS 2 Jazzy build, test, launch
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/ros2-prioritybus
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --symlink-install
+
+      - name: Test
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
+
+      - name: Launch smoke test
+        run: |
+          source install/setup.bash
+          ros2 launch prioritybus_ros compare.launch.py > launch.log 2>&1 &
+          LAUNCH=$!
+          sleep 10
+          timeout 20 ros2 topic echo --once --field data /strict/stats > strict.txt
+          timeout 20 ros2 topic echo --once --field data /aging/stats > aging.txt
+          kill -INT $LAUNCH
+          wait $LAUNCH || true
+          grep -F 'Strict priority' strict.txt
+          grep -F 'Priority + aging' aging.txt
+
+      - name: Show launch log
+        if: always()
+        run: cat launch.log || true
