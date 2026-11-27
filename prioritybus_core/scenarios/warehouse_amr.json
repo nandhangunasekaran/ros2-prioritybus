@@ -1,0 +1,25 @@
+{
+  "name": "Warehouse AMR - sensor bandwidth overload",
+  "description": "Autonomous mobile robot streaming sensor topics from its onboard computer to a navigation/teleop station over a shared link. Rates and sizes match common hardware: Bosch BMI088-class IMU, wheel odometry, Velodyne VLP-16 LiDAR (PointCloud2), and a 640x480 rgb8 camera.",
+  "duration_s": 10.0,
+  "seed": 42,
+  "fragment_bytes": 65536,
+  "topics": [
+    {"name": "/imu/data",         "rate_hz": 400, "size_bytes": 324,    "priority": 10, "depth": 50, "deadline_s": 0.005, "jitter": 0.02, "size_noise": 0.0},
+    {"name": "/odom",             "rate_hz": 50,  "size_bytes": 720,    "priority": 8,  "depth": 10, "deadline_s": 0.020, "jitter": 0.03, "size_noise": 0.0},
+    {"name": "/velodyne_points",  "rate_hz": 10,  "size_bytes": 633600, "priority": 5,  "depth": 3,  "deadline_s": 0.100, "jitter": 0.01, "size_noise": 0.05},
+    {"name": "/camera/image_raw", "rate_hz": 30,  "size_bytes": 921600, "priority": 3,  "depth": 2,  "deadline_s": 0.100, "jitter": 0.02, "size_noise": 0.0}
+  ],
+  "bursts": [
+    {"topic": "/velodyne_points", "t_start": 4.0, "t_end": 6.0, "rate_mult": 2.0, "size_mult": 2.0,
+     "why": "LiDAR switched to 20 Hz dual-return mode while the robot crosses a cluttered aisle"}
+  ],
+  "notes": {
+    "imu_size": "sensor_msgs/Imu serialized ~324 B (header + quaternion + 2 vectors + 3 covariance matrices)",
+    "odom_size": "nav_msgs/Odometry ~720 B (pose + twist with 6x6 covariances)",
+    "lidar_size": "VLP-16 ~28,800 points/scan x 22 B/point (x,y,z,intensity,ring,time) = 633,600 B",
+    "camera_size": "640 x 480 x 3 B = 921,600 B uncompressed",
+    "deadlines": "IMU feeds a 200+ Hz state estimator (5 ms budget); odom feeds the controller (20 ms); perception topics are useful within ~100 ms",
+    "link": "Capacity is set per experiment as nominal_load / load_factor; load_factor > 1 means overload"
+  }
+}
